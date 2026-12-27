@@ -1,0 +1,31 @@
+tobi-harness-adapter
+Copyright 2026 tobi-hq Contributors
+
+This product includes software developed at Tobi HQ (https://github.com/Tobi-hq/tobi-harness-adapter).
+
+Third-Party Runtime Dependencies
+--------------------------------
+- quickjs-emscripten (https://github.com/justjake/quickjs-emscripten),
+  licensed under the MIT License.
+
+Upstream Soft-Fork & Vendored Component Attributions
+----------------------------------------------------
+tobi-harness-adapter maintains a non-destructive soft fork (<= 150 LOC patches
+under release/patches/) against MiniMax-AI/minimax-code v0.8.5
+(commit bafeb38276f881d152fbb17848f81f3b063cdc9a). See MODIFICATION_NOTICE and
+release/dependency-licenses.json for exact patch provenance.
+
+- MiniMax-AI/minimax-code (https://github.com/MiniMax-AI/minimax-code),
+  licensed under the MIT License.
+- pi-mono / @earendil-works/pi-ai (vendored via minimax-code third_party/pi-mono),
+  licensed under the MIT License.
+- @minimax/mcode-sandbox-runtime (vendored via minimax-code third_party/sandbox-runtime),
+  licensed under the Apache License 2.0 (full license bundled at
+  release/sandbox-runtime.LICENSE).
+
+Development & Build Tooling Attributions
+----------------------------------------
+- TypeScript (https://github.com/microsoft/TypeScript),
+  Copyright (c) Microsoft Corporation, licensed under the Apache License 2.0.
+- @types/node & undici-types (https://github.com/DefinitelyTyped/DefinitelyTyped),
+  licensed under the MIT License.

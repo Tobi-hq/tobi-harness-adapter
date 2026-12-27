@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "generatedFor": "tobi-harness-adapter",
+  "upstreamPin": {
+    "repository": "https://github.com/MiniMax-AI/minimax-code.git",
+    "tag": "v0.8.5",
+    "commit": "bafeb38276f881d152fbb17848f81f3b063cdc9a"
+  },
+  "dependencies": [
+    {
+      "name": "minimax-code",
+      "version": "0.8.5",
+      "license": "MIT",
+      "source": "upstream/minimax-code/LICENSE",
+      "disposition": "soft-fork (<= 150 LOC patches; non-destructive entrypoint exclusion)"
+    },
+    {
+      "name": "@earendil-works/pi-ai",
+      "version": "0.79.1",
+      "license": "MIT",
+      "source": "upstream/minimax-code/third_party/pi-mono/LICENSE",
+      "disposition": "vendored via upstream/minimax-code (wire fidelity patch <= 50 LOC)"
+    },
+    {
+      "name": "@minimax/mcode-sandbox-runtime",
+      "version": "0.0.74-mcode.2",
+      "license": "Apache-2.0",
+      "source": "upstream/minimax-code/third_party/sandbox-runtime/LICENSE",
+      "bundledLicense": "release/sandbox-runtime.LICENSE",
+      "disposition": "vendored via upstream/minimax-code (unmodified)"
+    },
+    {
+      "name": "quickjs-emscripten",
+      "version": "0.31.0",
+      "license": "MIT",
+      "disposition": "runtime dependency (per-call fresh Wasm isolate for PTC)"
+    },
+    {
+      "name": "typescript",
+      "version": "5.9.3",
+      "license": "Apache-2.0",
+      "disposition": "devDependency (build & typecheck)"
+    },
+    {
+      "name": "@types/node",
+      "version": "22.20.8",
+      "license": "MIT",
+      "disposition": "devDependency (Node.js type definitions)"
+    }
+  ]
+}

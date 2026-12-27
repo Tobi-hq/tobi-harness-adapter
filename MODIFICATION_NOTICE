@@ -1,0 +1,46 @@
+# MODIFICATION_NOTICE
+
+`tobi-harness-adapter` maintains a non-destructive soft fork of `MiniMax-AI/minimax-code` under `upstream/minimax-code/` (ignored by the outer repository's `.gitignore` so its own `.git` stays intact for exact `git -C upstream/minimax-code diff v0.8.5` auditing).
+
+## Upstream Base Pin
+
+- Repository: `https://github.com/MiniMax-AI/minimax-code.git`
+- Tag: `v0.8.5`
+- Exact Commit SHA: `bafeb38276f881d152fbb17848f81f3b063cdc9a`
+- Upstream License: MIT (`upstream/minimax-code/LICENSE`)
+- Vendored Components:
+  - `third_party/pi-mono` (`@earendil-works/pi-ai` `0.79.1`, MIT)
+  - `third_party/sandbox-runtime` (`@minimax/mcode-sandbox-runtime` `0.0.74-mcode.2`, Apache-2.0 — full license bundled at `release/sandbox-runtime.LICENSE`)
+- Workspace Preservation:
+  - `pnpm-workspace.yaml` retains all 33 workspace entries untouched.
+  - `release/public-source.json` retains all pinned source paths untouched (5,740 entries in v0.8.5 tag).
+  - Entrypoint-excluded packages (`packages/local-runtime-v2`, `packages/oauth-core`, `packages/mcode-tools-host`, `packages/tui`) remain present on disk with zero deletions.
+
+## Soft-Fork Modifications (38 LOC total; budget <= 150 LOC)
+
+### `packages/harness` (10 LOC: +8 / -2; budget <= 100 LOC) — `release/patches/0001-harness-seams.patch`
+
+1. `packages/harness/src/agent-host/execution/contracts.ts` (+2 / -0)
+   - Added optional `collabDeltaProvider?: PiBeforeLlmCallHook` to `LocalRuntimeTurnExecutorOptions`.
+2. `packages/harness/src/agent-host/execution/executor.ts` (+1 / -0)
+   - Registered `this.options.collabDeltaProvider` strictly after all compaction hooks, reminder hooks, and `product.beforeLlmCall` so `appendMessage` never precedes a compaction `replaceMessages` (avoiding the abort rule in `packages/agent-core/src/pi-turn-runner/hooks.ts`).
+3. `packages/harness/src/agent-host/runner/contracts.ts` (+1 / -0)
+   - Added `'compact-restart'` to `AgentHostYieldReason`.
+4. `packages/harness/src/agent-host/turn-yield/turn-yield-control.ts` (+4 / -2)
+   - Extended `TurnYieldControl` to recognize `yieldSignal.reason === 'compact-restart'` alongside `'memory-pressure'` and `'drain'`, preserving `TurnYieldHistoryFence` fencing on post-stop writes.
+
+### `third_party/pi-mono` (28 LOC: +18 / -10; budget <= 50 LOC) — `release/patches/0002-pi-mono-wire-fidelity.patch`
+
+5. `third_party/pi-mono/packages/ai/src/providers/google-shared.ts` (+11 / -7)
+   - Removed the `skip_thought_signature_validator` fallback constant, updated the stale doc comment, and made `signUnsignedCurrentTurnCalls` throw whenever `!isValidThoughtSignature(firstCall.thoughtSignature)` across both `google-generative-ai` and `google-vertex`.
+6. `third_party/pi-mono/packages/ai/src/providers/openai-completions.ts` (+7 / -3)
+   - Enforced `reasoning_content` preservation and echo on every assistant/tool-calling message for DeepSeek (forcing `signature = "reasoning_content"` whenever `compat.thinkingFormat === "deepseek"`, and defaulting `reasoning_content` to `""` on `compat.requiresReasoningContentOnAssistantMessages` / DeepSeek turns including when `thinkingSignature` is empty or `model.reasoning` is false on relayed tool-calling turns).
+
+### Verified Unmodified Wire Transports
+
+- `third_party/pi-mono/packages/ai/src/providers/anthropic.ts` already preserves `thinking` + `signature` and `redacted_thinking` blocks losslessly.
+- `third_party/pi-mono/packages/ai/src/providers/openai-responses-shared.ts` (and `openai-responses.ts` / `azure-openai-responses.ts` / `openai-codex-responses.ts`) already preserve serialized `ResponseReasoningItem` payloads with `include: ["reasoning.encrypted_content"]`.
+
+## Formatting & Third-Party Notice
+
+No formatters (prettier/eslint) are executed against `upstream/minimax-code/`. Apache-2.0 compliance for `third_party/sandbox-runtime` is maintained by bundling `release/sandbox-runtime.LICENSE` alongside this notice and `release/dependency-licenses.json`.

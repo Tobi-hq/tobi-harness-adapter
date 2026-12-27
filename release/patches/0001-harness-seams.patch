@@ -1,0 +1,61 @@
+diff --git a/packages/harness/src/agent-host/execution/contracts.ts b/packages/harness/src/agent-host/execution/contracts.ts
+index a0a0ef0..b51e4d0 100644
+--- a/packages/harness/src/agent-host/execution/contracts.ts
++++ b/packages/harness/src/agent-host/execution/contracts.ts
+@@ -672,6 +672,8 @@ export interface LocalRuntimeTurnExecutorOptions<
+   ) => Promise<readonly PiBeforeLlmCallHook[]>;
+   /** Fixed host hooks that must observe the post-compaction request history. */
+   readonly afterCompactionBeforeLlmCallHooks?: readonly PiBeforeLlmCallHook[];
++  /** Post-compaction collab delta provider; runs after compaction so appendMessage never precedes replaceMessages. */
++  readonly collabDeltaProvider?: PiBeforeLlmCallHook;
+   /** Post-compaction generic reminders, left out when `suppressExecutionReminders` holds. */
+   readonly genericExecutionReminderHooks?: readonly PiBeforeLlmCallHook[];
+   /**
+diff --git a/packages/harness/src/agent-host/execution/executor.ts b/packages/harness/src/agent-host/execution/executor.ts
+index 16a815b..1a7509d 100644
+--- a/packages/harness/src/agent-host/execution/executor.ts
++++ b/packages/harness/src/agent-host/execution/executor.ts
+@@ -868,6 +868,7 @@ export class LocalRuntimeTurnExecutor<
+       ...(suppressExecutionReminders ? [] : (this.options.genericExecutionReminderHooks ?? [])),
+       ...(ptcCompactionReminder ? [ptcCompactionReminder.afterCompaction] : []),
+       ...product.beforeLlmCall,
++      ...(this.options.collabDeltaProvider ? [this.options.collabDeltaProvider] : []),
+       ...(input.assembly.reminders.some(({ reminder }) => reminder.requestOnly)
+         ? [
+             createRequestOnlyReminderHook(
+diff --git a/packages/harness/src/agent-host/runner/contracts.ts b/packages/harness/src/agent-host/runner/contracts.ts
+index 3b267ae..b43513d 100644
+--- a/packages/harness/src/agent-host/runner/contracts.ts
++++ b/packages/harness/src/agent-host/runner/contracts.ts
+@@ -131,6 +131,7 @@ export type AgentHostTurnOutcome =
+ export type AgentHostYieldReason =
+   | 'drain'
+   | 'memory-pressure'
++  | 'compact-restart'
+   | 'approval-hold'
+   | 'user-input-hold';
+ 
+diff --git a/packages/harness/src/agent-host/turn-yield/turn-yield-control.ts b/packages/harness/src/agent-host/turn-yield/turn-yield-control.ts
+index bd9d43c..7450384 100644
+--- a/packages/harness/src/agent-host/turn-yield/turn-yield-control.ts
++++ b/packages/harness/src/agent-host/turn-yield/turn-yield-control.ts
+@@ -100,7 +100,7 @@ export class TurnYieldControl {
+   /** Takes down the forwarding into the bound lease signals; the run is over once `dispose` runs. */
+   private readonly releaseBoundSignals: (() => void)[] = [];
+   private resumable = false;
+-  private requested: 'drain' | 'memory-pressure' | undefined;
++  private requested: 'drain' | 'memory-pressure' | 'compact-restart' | undefined;
+   private stopReason: TurnYieldStop | undefined;
+   private graceTimer: ReturnType<typeof setTimeout> | undefined;
+ 
+@@ -207,7 +207,9 @@ export class TurnYieldControl {
+   }
+ 
+   private readonly onYieldSignal = (): void => {
+-    this.requested ??= this.yieldSignal?.reason === 'memory-pressure' ? 'memory-pressure' : 'drain';
++    const reason = this.yieldSignal?.reason;
++    this.requested ??=
++      reason === 'memory-pressure' || reason === 'compact-restart' ? reason : 'drain';
+     this.advance();
+   };
+ 

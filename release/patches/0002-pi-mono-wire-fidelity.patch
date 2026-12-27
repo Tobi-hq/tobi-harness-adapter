@@ -1,0 +1,77 @@
+diff --git a/third_party/pi-mono/packages/ai/src/providers/google-shared.ts b/third_party/pi-mono/packages/ai/src/providers/google-shared.ts
+index 47a52d0..3769abc 100644
+--- a/third_party/pi-mono/packages/ai/src/providers/google-shared.ts
++++ b/third_party/pi-mono/packages/ai/src/providers/google-shared.ts
+@@ -279,7 +279,7 @@ const base64SignaturePattern = /^[A-Za-z0-9+/]+={0,2}$/;
+  * API accepts it; Vertex parses `thoughtSignature` as bytes and rejects it.
+  * See: https://ai.google.dev/gemini-api/docs/thought-signatures
+  */
+-const SKIP_THOUGHT_SIGNATURE_VALIDATOR = "skip_thought_signature_validator";
++// Strict mode: skip_thought_signature_validator fallback is disabled in tobi-harness-adapter.
+ 
+ function isValidThoughtSignature(signature: string | undefined): boolean {
+ 	if (!signature) return false;
+@@ -339,17 +339,17 @@ function deferredToolMediaLabel(toolName: string, media: readonly ImageContent[]
+  * Gemini 3+ validates thought signatures on every function-call step of the
+  * current turn (everything after the last user message that is not a function
+  * response) and rejects the request with 400 when the first call of a step is
+- * unsigned. History from another model or provider carries no usable
+- * signature, so sign those steps with the documented placeholder. Earlier
+- * turns are not validated and stay untouched.
++ * unsigned or invalid. Strict mode throws rather than injecting a placeholder.
+  */
+ function signUnsignedCurrentTurnCalls(contents: Content[], turnStart: number): void {
+ 	for (let i = turnStart; i < contents.length; i++) {
+ 		const content = contents[i];
+ 		if (content.role !== "model") continue;
+ 		const firstCall = content.parts?.find((part) => part.functionCall);
+-		if (firstCall && !firstCall.thoughtSignature) {
+-			firstCall.thoughtSignature = SKIP_THOUGHT_SIGNATURE_VALIDATOR;
++		if (firstCall && !isValidThoughtSignature(firstCall.thoughtSignature)) {
++			throw new Error(
++				`Missing valid Gemini thoughtSignature for functionCall "${firstCall.functionCall?.name ?? "unknown"}" (skip_thought_signature_validator fallback disabled).`,
++			);
+ 		}
+ 	}
+ }
+@@ -559,7 +559,11 @@ export function convertMessages<T extends GoogleApiType>(model: Model<T>, contex
+ 	flushDeferredToolMedia();
+ 
+ 	// Gemini 3+ on the Gemini Developer API only (a Gemini id that requires tool call ids).
+-	if (model.api === "google-generative-ai" && includeToolCallId && getGeminiMajorVersion(model.id) !== undefined) {
++	if (
++		(model.api === "google-generative-ai" || model.api === "google-vertex") &&
++		includeToolCallId &&
++		getGeminiMajorVersion(model.id) !== undefined
++	) {
+ 		signUnsignedCurrentTurnCalls(contents, currentTurnStart);
+ 	}
+ 
+diff --git a/third_party/pi-mono/packages/ai/src/providers/openai-completions.ts b/third_party/pi-mono/packages/ai/src/providers/openai-completions.ts
+index 8f4c14d..1d8e044 100644
+--- a/third_party/pi-mono/packages/ai/src/providers/openai-completions.ts
++++ b/third_party/pi-mono/packages/ai/src/providers/openai-completions.ts
+@@ -892,7 +892,11 @@ export function convertMessages(
+ 
+ 					// Use the signature from the first thinking block if available (for llama.cpp server + gpt-oss)
+ 					let signature = nonEmptyThinkingBlocks[0].thinkingSignature;
+-					if (model.provider === "opencode-go" && signature === "reasoning") {
++					if (
++						compat.thinkingFormat === "deepseek" ||
++						(model.provider === "opencode-go" && signature === "reasoning") ||
++						(compat.requiresReasoningContentOnAssistantMessages && (!signature || signature.length === 0))
++					) {
+ 						signature = "reasoning_content";
+ 					}
+ 					if (signature && signature.length > 0) {
+@@ -933,8 +937,8 @@ export function convertMessages(
+ 				}
+ 			}
+ 			if (
+-				compat.requiresReasoningContentOnAssistantMessages &&
+-				model.reasoning &&
++				(compat.requiresReasoningContentOnAssistantMessages || compat.thinkingFormat === "deepseek") &&
++				(model.reasoning || (assistantMsg.tool_calls && assistantMsg.tool_calls.length > 0)) &&
+ 				(assistantMsg as { reasoning_content?: string }).reasoning_content === undefined
+ 			) {
+ 				(assistantMsg as { reasoning_content?: string }).reasoning_content = "";

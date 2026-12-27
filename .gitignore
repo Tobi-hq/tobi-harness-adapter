@@ -1,0 +1,17 @@
+# Dependencies
+node_modules/
+
+# Compiled outputs
+packages/*/dist/
+packages/*/dist-test/
+*.tsbuildinfo
+
+# Non-destructive upstream soft-fork checkout (bootstrapped via `npm run bootstrap:upstream`)
+upstream/minimax-code/
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/
